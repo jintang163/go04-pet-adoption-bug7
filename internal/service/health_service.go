@@ -43,6 +43,11 @@ func (svc *HealthService) Add(ctx context.Context, actor model.User, petID strin
 		NextDueAt:  in.NextDueAt,
 		CreatedAt:  svc.clock.Now(),
 	}
+	// 健康记录与宠物汇总状态（Vaccinated/Sterilized）跨两次持久化：先插健康记录，
+	// 再 UpdatePet 翻状态。后半段失败时不能仍返回成功并留下"有记录但状态没翻"
+	// 的半条业务状态——那会让健康记录页与宠物汇总页互相矛盾。这里在状态更新
+	// 失败时回滚已建的健康记录，使整体结果一致：要么记录与状态都生效，要么都
+	// 不生效，并向上返回错误。
 	created, err := svc.store.CreateHealth(ctx, rec)
 	if err != nil {
 		return model.HealthRecord{}, err
@@ -50,10 +55,14 @@ func (svc *HealthService) Add(ctx context.Context, actor model.User, petID strin
 	switch in.Kind {
 	case model.HealthVaccine:
 		p.Vaccinated = true
-		_, _ = svc.store.UpdatePet(ctx, p)
 	case model.HealthSterilize:
 		p.Sterilized = true
-		_, _ = svc.store.UpdatePet(ctx, p)
+	default:
+		return created, nil
+	}
+	if _, err := svc.store.UpdatePet(ctx, p); err != nil {
+		_ = svc.store.DeleteHealth(ctx, created.ID)
+		return model.HealthRecord{}, err
 	}
 	return created, nil
 }

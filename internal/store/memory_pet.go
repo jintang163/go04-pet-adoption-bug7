@@ -153,6 +153,18 @@ func (s *MemoryStore) ListHealthByPet(ctx context.Context, petID string) ([]mode
 	return out, nil
 }
 
+func (s *MemoryStore) DeleteHealth(ctx context.Context, id string) error {
+	_ = ctx
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.health[id]; !ok {
+		return model.ErrNotFound
+	}
+	delete(s.health, id)
+	s.afterWrite()
+	return nil
+}
+
 func (s *MemoryStore) CreateFavorite(ctx context.Context, f model.Favorite) (model.Favorite, error) {
 	_ = ctx
 	s.mu.Lock()

@@ -44,6 +44,9 @@ type Store interface {
 	CountVisits(ctx context.Context) (scheduled, completed, missed int, err error)
 
 	CreateHealth(ctx context.Context, h model.HealthRecord) (model.HealthRecord, error)
+	// DeleteHealth 删除指定健康记录。供 HealthService.Add 在宠物汇总状态
+	// （UpdatePet）失败时做补偿回滚，避免留下"有记录但状态未翻"的半条业务状态。
+	DeleteHealth(ctx context.Context, id string) error
 	ListHealthByPet(ctx context.Context, petID string) ([]model.HealthRecord, error)
 
 	CreateFavorite(ctx context.Context, f model.Favorite) (model.Favorite, error)
